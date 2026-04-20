@@ -56,6 +56,18 @@ function EkamHome() {
     setSidebarOpen(false);
   };
 
+  const detectImagePrompt = (text: string): string | null => {
+    const t = text.trim();
+    const re =
+      /^\s*(?:\/image|\/img|\/imagine)\s+(.+)/i;
+    const m = t.match(re);
+    if (m) return m[1].trim();
+    const intent =
+      /\b(generate|create|make|draw|paint|design|render|show me|give me)\b[^.?!]*\b(image|picture|photo|illustration|art|artwork|drawing|painting|logo|wallpaper|poster|sketch|render)\b/i;
+    if (intent.test(t)) return t;
+    return null;
+  };
+
   const send = async (text?: string) => {
     const content = (text ?? input).trim();
     if (!content || isLoading) return;
@@ -63,11 +75,15 @@ function EkamHome() {
 
     const userMsg: ChatMsg = { role: "user", content };
     const baseMessages = [...active.messages, userMsg];
+    const imagePrompt = detectImagePrompt(content);
 
     updateActive((c) => ({
       ...c,
       title: c.messages.length === 0 ? content.slice(0, 40) : c.title,
-      messages: [...baseMessages, { role: "assistant", content: "" }],
+      messages: [
+        ...baseMessages,
+        { role: "assistant", content: "", kind: imagePrompt ? "image" : "text" },
+      ],
     }));
     setIsLoading(true);
 
@@ -75,6 +91,42 @@ function EkamHome() {
     abortRef.current = controller;
 
     try {
+      if (imagePrompt) {
+        const resp = await fetch("/api/image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: imagePrompt }),
+          signal: controller.signal,
+        });
+
+        if (!resp.ok) {
+          let msg = "Image generation failed.";
+          try {
+            const j = await resp.json();
+            if (j?.error) msg = j.error;
+          } catch {}
+          if (resp.status === 429) toast.error("Rate limit reached. Try again in a moment.");
+          else if (resp.status === 402)
+            toast.error("AI credits exhausted. Add credits in Settings → Workspace → Usage.");
+          else toast.error(msg);
+          updateActive((c) => ({ ...c, messages: c.messages.slice(0, -1) }));
+          return;
+        }
+
+        const data = (await resp.json()) as { imageUrl: string; text?: string };
+        updateActive((c) => {
+          const next = [...c.messages];
+          next[next.length - 1] = {
+            role: "assistant",
+            kind: "image",
+            imageUrl: data.imageUrl,
+            content: data.text || "",
+          };
+          return { ...c, messages: next };
+        });
+        return;
+      }
+
       const resp = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
