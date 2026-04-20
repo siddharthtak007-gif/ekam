@@ -1,9 +1,9 @@
-import { Lightbulb, Code2, PenLine, Compass } from "lucide-react";
+import { Lightbulb, Code2, ImageIcon, Compass } from "lucide-react";
 
 const suggestions = [
   { icon: Lightbulb, title: "Explain a concept", prompt: "Explain quantum entanglement like I'm five." },
   { icon: Code2, title: "Write some code", prompt: "Write a Python function that returns the nth Fibonacci number." },
-  { icon: PenLine, title: "Draft an email", prompt: "Draft a polite email asking my manager for a one-week vacation." },
+  { icon: ImageIcon, title: "Generate an image", prompt: "Generate an image of a cozy reading nook at sunset, watercolor style." },
   { icon: Compass, title: "Plan a trip", prompt: "Plan a 3-day itinerary for Tokyo focused on food and culture." },
 ];
 
